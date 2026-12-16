@@ -223,6 +223,7 @@
     </string-array>
 
     <string-array name="homeTabItems">
+        <item>@string/recommended</item>
         <item>@string/featured</item>
         <item>@string/continue_watching</item>
         <item>@string/trending</item>
@@ -231,6 +232,7 @@
     </string-array>
 
     <string-array name="homeTabItemsValues">
+        <item>recommended</item>
         <item>featured</item>
         <item>watching</item>
         <item>trending</item>

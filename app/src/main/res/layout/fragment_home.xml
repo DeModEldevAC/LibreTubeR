@@ -26,6 +26,29 @@
                 android:orientation="vertical"
                 android:paddingBottom="10dp">
 
+                <TextView
+                    android:id="@+id/recommendedTV"
+                    style="@style/HomeCategoryTitle"
+                    android:layout_width="match_parent"
+                    android:text="@string/recommended"
+                    android:visibility="gone" />
+
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:descendantFocusability="blocksDescendants">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/recommendedRV"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:nestedScrollingEnabled="false"
+                        android:visibility="gone"
+                        app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
+                        app:spanCount="2" />
+
+                </RelativeLayout>
+
                 <LinearLayout
                     android:id="@+id/featuredTV"
                     android:layout_width="match_parent"

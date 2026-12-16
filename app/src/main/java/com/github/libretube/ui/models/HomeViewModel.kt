@@ -18,6 +18,7 @@ import com.github.libretube.extensions.runSafely
 import com.github.libretube.extensions.updateIfChanged
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PreferenceHelper
+import com.github.libretube.helpers.RecommendationsHelper
 import com.github.libretube.repo.FeedRefresh
 import com.github.libretube.repo.UserDataRepositoryHelper
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,7 @@ class HomeViewModel : ViewModel() {
 
     val trending: MutableLiveData<Pair<TrendingCategory, TrendsViewModel.TrendingStreams>> =
         MutableLiveData(null)
+    val recommended: MutableLiveData<List<StreamItem>> = MutableLiveData(null)
     val feed: MutableLiveData<List<StreamItem>> = MutableLiveData(null)
     val bookmarks: MutableLiveData<List<PlaylistBookmark>> = MutableLiveData(null)
     val playlists: MutableLiveData<List<Playlists>> = MutableLiveData(null)
@@ -52,6 +54,7 @@ class HomeViewModel : ViewModel() {
     private val sections get() = listOf(trending, feed, bookmarks, playlists, continueWatching)
 
     private var loadHomeJob: Job? = null
+    private var loadRecommendedJob: Job? = null
 
     fun loadHomeFeed(
         context: Context,
@@ -60,6 +63,15 @@ class HomeViewModel : ViewModel() {
         onUnusualLoadTime: () -> Unit
     ) {
         isLoading.value = true
+
+        // The recommendations need several network requests, so they load independently. This way
+        // they never delay the other sections and just appear once they're ready.
+        loadRecommendedJob?.cancel()
+        loadRecommendedJob = if (visibleItems.contains(RECOMMENDED)) {
+            viewModelScope.launch { loadRecommended(subscriptionsViewModel) }
+        } else {
+            null
+        }
 
         loadHomeJob?.cancel()
         loadHomeJob = viewModelScope.launch {
@@ -102,6 +114,18 @@ class HomeViewModel : ViewModel() {
             },
             ioBlock = {
                 MediaServiceRepository.instance.getTrending(region, category)
+            }
+        )
+    }
+
+    private suspend fun loadRecommended(subscriptionsViewModel: SubscriptionsViewModel) {
+        runSafely(
+            onSuccess = { videos -> recommended.updateIfChanged(videos) },
+            ioBlock = {
+                RecommendationsHelper.getRecommendations(
+                    // only used if there's no watch history to base the recommendations on yet
+                    feedFallback = { tryLoadFeed(subscriptionsViewModel) }
+                )
             }
         )
     }
@@ -160,6 +184,7 @@ class HomeViewModel : ViewModel() {
 
     companion object {
         private const val UNUSUAL_LOAD_TIME_MS = 10000L
+        private const val RECOMMENDED = "recommended"
         private const val FEATURED = "featured"
         private const val WATCHING = "watching"
         private const val TRENDING = "trending"

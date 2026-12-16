@@ -42,6 +42,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private val subscriptionsViewModel: SubscriptionsViewModel by activityViewModels()
     private val trendsViewModel: TrendsViewModel by activityViewModels()
 
+    private val recommendedAdapter = VideoCardsAdapter()
     private val trendingAdapter = VideoCardsAdapter()
     private val feedAdapter = VideoCardsAdapter(columnWidthDp = 250f)
     private val watchingAdapter = VideoCardsAdapter(columnWidthDp = 250f)
@@ -61,6 +62,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         val playlistsSnapHelper = CarouselSnapHelper()
         playlistsSnapHelper.attachToRecyclerView(binding.playlistsRV)
 
+        binding.recommendedRV.adapter = recommendedAdapter
         binding.trendingRV.adapter = trendingAdapter
         binding.featuredRV.adapter = feedAdapter
         binding.bookmarksRV.adapter = bookmarkAdapter
@@ -78,6 +80,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         binding.watchingRV.adapter = watchingAdapter
 
         with(homeViewModel) {
+            recommended.observe(viewLifecycleOwner, ::showRecommended)
             trending.observe(viewLifecycleOwner, ::showTrending)
             feed.observe(viewLifecycleOwner, ::showFeed)
             bookmarks.observe(viewLifecycleOwner, ::showBookmarks)
@@ -188,6 +191,13 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             visibleItems = visibleItems,
             onUnusualLoadTime = ::showChangeInstanceSnackBar
         )
+    }
+
+    private fun showRecommended(streamItems: List<StreamItem>?) {
+        if (streamItems.isNullOrEmpty()) return
+
+        makeVisible(binding.recommendedRV, binding.recommendedTV)
+        recommendedAdapter.submitList(streamItems)
     }
 
     private fun showTrending(trends: Pair<TrendingCategory, TrendsViewModel.TrendingStreams>?) {

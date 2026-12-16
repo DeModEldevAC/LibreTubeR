@@ -324,6 +324,7 @@
     <string name="auto_quality">Auto</string>
     <string name="trends">Trends</string>
     <string name="featured">Featured</string>
+    <string name="recommended">Recommended</string>
     <string name="trending">What\'s trending now</string>
     <string name="bookmarks">Bookmarks</string>
     <string name="bookmark">Bookmark</string>

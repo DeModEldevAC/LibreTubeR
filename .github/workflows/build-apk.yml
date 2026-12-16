@@ -1,18 +1,60 @@
 name: Build debug APK
+
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Merge latest LibreTube upstream
+        run: |
+          git config user.name "build-bot"
+          git config user.email "build-bot@users.noreply.github.com"
+          git remote add upstream https://github.com/libre-tube/LibreTube.git
+          git fetch upstream master
+          git merge --no-edit upstream/master
+
       - uses: actions/setup-java@v5
         with:
           java-version: 17
           distribution: temurin
           cache: gradle
-      - run: ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v6
-        with:
-          name: libretube-debug
-          path: app/build/outputs/apk/debug/*.apk
+
+      - name: Build
+        run: ./gradlew assembleDebug
+
+      - name: Sign with my key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/my.jks"
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          cp "$(ls app/build/outputs/apk/debug/*.apk | head -1)" LibreTube-Recommended.apk
+          "$APKSIGNER" sign \
+            --ks "$RUNNER_TEMP/my.jks" \
+            --ks-key-alias libretube \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEYSTORE_PASSWORD \
+            LibreTube-Recommended.apk
+          "$APKSIGNER" verify --print-certs LibreTube-Recommended.apk | head -3
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest LibreTube-Recommended.apk \
+            --target master \
+            --title "Latest build" \
+            --notes "Built $(date -u +%F) on top of LibreTube upstream $(git rev-parse --short upstream/master)"

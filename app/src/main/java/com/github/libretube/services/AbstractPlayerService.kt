@@ -71,6 +71,11 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     private var sponsorBlockSegments = listOf<Segment>()
 
     /**
+     * A single shared runnable, so that there can never be more than one segment check scheduled.
+     */
+    private val segmentCheckRunnable = Runnable { checkForSegments() }
+
+    /**
      * Whether the service should automatically play the next video after the current video finished.
      *
      * If set to `false`, the player UI views have to handle autoplay themselves.
@@ -80,6 +85,9 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             super.onIsPlayingChanged(isPlaying)
+
+            // only poll for SponsorBlock segments while something is actually playing
+            updateSegmentChecks()
 
             // Start or pause watch position timer
             if (!isPlaying) {
@@ -288,15 +296,33 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
             setExtras(bundleOf(IntentData.segments to segments))
         }
 
-        checkForSegments()
+        updateSegmentChecks()
     }
 
     /**
-     * Check for SponsorBlock segments. This method automatically schedules itself to repeat every
-     * 100ms using [handler], so it's not needed to schedule it manually.
+     * (Re)starts or stops the periodic SponsorBlock segment check, depending on whether there is
+     * anything to check and the player is currently playing. Any already scheduled check is
+     * cancelled first, so repeated calls never stack up multiple checks.
+     */
+    private fun updateSegmentChecks() {
+        handler.removeCallbacks(segmentCheckRunnable)
+
+        if (PlayerHelper.sponsorBlockEnabled &&
+            sponsorBlockSegments.isNotEmpty() &&
+            exoPlayer?.isPlaying == true
+        ) {
+            handler.post(segmentCheckRunnable)
+        }
+    }
+
+    /**
+     * Check for SponsorBlock segments. While the player is playing, this method schedules itself
+     * to repeat every 100ms using [handler]. It stops when playback stops and is started again by
+     * [updateSegmentChecks].
      */
     private fun checkForSegments() {
-        handler.postDelayed(this::checkForSegments, 100)
+        if (exoPlayer?.isPlaying != true) return
+        handler.postDelayed(segmentCheckRunnable, 100)
 
         val (currentSegment, sbSkipOption) = exoPlayer?.getCurrentSegment(
             sponsorBlockSegments,

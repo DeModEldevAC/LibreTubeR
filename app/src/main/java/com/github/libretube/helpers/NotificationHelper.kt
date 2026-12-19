@@ -51,6 +51,8 @@ object NotificationHelper {
         // here: network needed to run the task
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(networkType)
+            // skip the background check when the battery is low
+            .setRequiresBatteryNotLow(true)
             .build()
 
         // create the worker

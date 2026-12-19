@@ -60,7 +60,8 @@ class HomeViewModel : ViewModel() {
         context: Context,
         subscriptionsViewModel: SubscriptionsViewModel,
         visibleItems: Set<String>,
-        onUnusualLoadTime: () -> Unit
+        onUnusualLoadTime: () -> Unit,
+        forceRefresh: Boolean = false
     ) {
         isLoading.value = true
 
@@ -68,7 +69,7 @@ class HomeViewModel : ViewModel() {
         // they never delay the other sections and just appear once they're ready.
         loadRecommendedJob?.cancel()
         loadRecommendedJob = if (visibleItems.contains(RECOMMENDED)) {
-            viewModelScope.launch { loadRecommended(subscriptionsViewModel) }
+            viewModelScope.launch { loadRecommended(subscriptionsViewModel, forceRefresh) }
         } else {
             null
         }
@@ -118,7 +119,21 @@ class HomeViewModel : ViewModel() {
         )
     }
 
-    private suspend fun loadRecommended(subscriptionsViewModel: SubscriptionsViewModel) {
+    private suspend fun loadRecommended(
+        subscriptionsViewModel: SubscriptionsViewModel,
+        forceRefresh: Boolean
+    ) {
+        // Show the last recommendations right away. They also stay visible if the instance can't
+        // be reached, instead of the section disappearing.
+        val cached = RecommendationsHelper.getCached()
+        if (cached != null && recommended.value.isNullOrEmpty()) {
+            recommended.updateIfChanged(cached.items)
+        }
+
+        // avoid the (several) network requests if the recommendations are still recent, unless the
+        // user explicitly asked for new ones
+        if (!forceRefresh && cached?.isFresh == true) return
+
         runSafely(
             onSuccess = { videos -> recommended.updateIfChanged(videos) },
             ioBlock = {

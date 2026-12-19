@@ -1,5 +1,6 @@
 package com.github.libretube.helpers
 
+import com.github.libretube.api.JsonHelper
 import com.github.libretube.api.MediaServiceRepository
 import com.github.libretube.api.obj.StreamItem
 import com.github.libretube.db.DatabaseHelper
@@ -14,6 +15,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
 /**
@@ -55,7 +57,55 @@ object RecommendationsHelper {
     private const val CHANNEL_AFFINITY_CAP = 3
     private const val JITTER = 0.2
 
+    private const val CACHE_KEY = "recommendations_cache"
+
+    /** The cached recommendations are only refreshed (without the user asking) after this time. */
+    const val CACHE_TTL_MILLIS = 3L * 60 * 60 * 1000
+
     private class Candidate(val item: StreamItem, var score: Double)
+
+    /**
+     * The last successfully built recommendations, stored so that they can be shown instantly
+     * (and without any network requests) on the next start, or if the instance is unreachable.
+     */
+    @Serializable
+    class CachedRecommendations(val timestampMillis: Long, val items: List<StreamItem>) {
+        val isFresh: Boolean
+            get() = System.currentTimeMillis() - timestampMillis in 0 until CACHE_TTL_MILLIS
+    }
+
+    /**
+     * Returns the cached recommendations without the videos that have been watched in the
+     * meantime, or null if there's no (valid) cache. Never throws.
+     */
+    suspend fun getCached(): CachedRecommendations? = withContext(Dispatchers.IO) {
+        try {
+            val raw = PreferenceHelper.getString(CACHE_KEY, "")
+            if (raw.isBlank()) return@withContext null
+
+            val cached = JsonHelper.json.decodeFromString<CachedRecommendations>(raw)
+            val unwatched = DatabaseHelper.filterByStreamTypeAndWatchPosition(
+                cached.items,
+                hideWatched = true,
+                showUpcoming = false
+            )
+            if (unwatched.isEmpty()) null else CachedRecommendations(cached.timestampMillis, unwatched)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // a broken cache must never break the home screen
+            null
+        }
+    }
+
+    private fun saveCache(items: List<StreamItem>) {
+        try {
+            val cache = CachedRecommendations(System.currentTimeMillis(), items)
+            PreferenceHelper.putString(CACHE_KEY, JsonHelper.json.encodeToString(cache))
+        } catch (e: Exception) {
+            // not being able to cache is not a problem
+        }
+    }
 
     /**
      * @param feedFallback latest videos of the user's subscriptions, only used as seeds if the
@@ -99,7 +149,9 @@ object RecommendationsHelper {
             showUpcoming = false
         )
 
-        limitPerChannel(filtered).take(MAX_RESULTS)
+        limitPerChannel(filtered).take(MAX_RESULTS).also { result ->
+            if (result.isNotEmpty()) saveCache(result)
+        }
     }
 
     private suspend fun loadHistory(): List<StreamItem> {

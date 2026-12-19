@@ -111,7 +111,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
         binding.refresh.setOnRefreshListener {
             binding.refresh.isRefreshing = true
-            fetchHomeFeed()
+            fetchHomeFeed(forceRefresh = true)
         }
 
         binding.trendingRegion.setOnClickListener {
@@ -153,7 +153,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         }
 
         binding.refreshButton.setOnClickListener {
-            fetchHomeFeed()
+            fetchHomeFeed(forceRefresh = true)
         }
 
         binding.changeInstance.setOnClickListener {
@@ -180,7 +180,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         _binding = null
     }
 
-    private fun fetchHomeFeed() {
+    private fun fetchHomeFeed(forceRefresh: Boolean = false) {
         binding.nothingHere.isGone = true
         val defaultItems = resources.getStringArray(R.array.homeTabItemsValues)
         val visibleItems = PreferenceHelper.getStringSet(HOME_TAB_CONTENT, defaultItems.toSet())
@@ -189,7 +189,8 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             context = requireContext(),
             subscriptionsViewModel = subscriptionsViewModel,
             visibleItems = visibleItems,
-            onUnusualLoadTime = ::showChangeInstanceSnackBar
+            onUnusualLoadTime = ::showChangeInstanceSnackBar,
+            forceRefresh = forceRefresh
         )
     }
 

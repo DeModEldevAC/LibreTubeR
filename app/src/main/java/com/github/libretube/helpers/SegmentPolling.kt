@@ -8,7 +8,7 @@ package com.github.libretube.helpers
  */
 object SegmentPolling {
     private const val CLOSE_DELAY_MS = 100L
-    private const val INSIDE_SEGMENT_DELAY_MS = 200L
+    private const val INSIDE_SEGMENT_DELAY_MS = 100L
     private const val IDLE_DELAY_MS = 300L
     private const val NO_SEGMENTS_DELAY_MS = 500L
 

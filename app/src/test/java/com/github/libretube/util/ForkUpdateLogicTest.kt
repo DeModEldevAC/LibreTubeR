@@ -54,6 +54,13 @@ class ForkUpdateLogicTest {
         )
         assertFalse(ForkUpdateLogic.isTrustedAssetUrl("https://evil.example/update.apk", repo))
         assertFalse(ForkUpdateLogic.isTrustedAssetUrl("https://github.com/$repo/releases/download/build-12/../evil.apk", repo))
+        assertFalse(ForkUpdateLogic.isTrustedReleaseUrl("https://github.com/$repo/releases-evil/latest", repo))
+        assertTrue(
+            ForkUpdateLogic.isTrustedAssetUrl(
+                "https://GitHub.com/$repo/releases/download/build-12/LibreTube-Recommended.apk",
+                repo
+            )
+        )
     }
 
     @Test

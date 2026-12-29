@@ -14,6 +14,7 @@ import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
@@ -97,6 +98,21 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
             if (!isPlaying) {
                 saveWatchPosition()
             }
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int
+        ) {
+            super.onPositionDiscontinuity(oldPosition, newPosition, reason)
+            // a seek can jump over the next segment: recompute the pending delay right away
+            updateSegmentChecks()
+        }
+
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            super.onPlaybackParametersChanged(playbackParameters)
+            updateSegmentChecks()
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -272,6 +288,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     @CallSuper
     open fun navigateVideo(videoId: String) {
         sponsorBlockSegments = emptyList()
+        segmentBoundsMs = emptyList()
         // Clear any exceptions we manually set
         sessions.forEach { it.setPlaybackException(null) }
         // Clearing media items and then calling prepare() will force the player into IDLE state and
@@ -334,8 +351,8 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
 
     /**
      * Check for SponsorBlock segments. While the player is playing, this method schedules itself
-     * to repeat every 100ms using [handler]. It stops when playback stops and is started again by
-     * [updateSegmentChecks].
+     * again using [handler] with a delay based on how close the next segment is. It stops when
+     * playback stops and is started again by [updateSegmentChecks].
      */
     private fun checkForSegments() {
         val player = exoPlayer?.takeIf { it.isPlaying } ?: return

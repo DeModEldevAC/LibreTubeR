@@ -113,6 +113,8 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
     @SuppressLint("ClickableViewAccessibility")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentAudioPlayerBinding.bind(view)
+        lastShownDurationSeconds = -1L
+        lastShownPositionSeconds = -1L
         super.onViewCreated(view, savedInstanceState)
 
         // manually apply additional padding for edge-to-edge compatibility

@@ -64,11 +64,12 @@ class UpdateChecker(private val context: Context) {
             val release = RetrofitInstance.externalApi.getLatestRelease(
                 "https://api.github.com/repos/$repo/releases/latest"
             )
-            // only remember the check if it worked, otherwise try again the next time
-            PreferenceHelper.putLong(LAST_UPDATE_CHECK_KEY, now)
 
             val currentBuild = context.resources.getInteger(R.integer.fork_build_number)
             val latestBuild = ForkUpdateLogic.parseBuildNumber(release.name)
+            // only remember the check if we could actually understand the release, so an unexpected
+            // title doesn't suppress automatic checks for a whole month
+            if (latestBuild != null) PreferenceHelper.putLong(LAST_UPDATE_CHECK_KEY, now)
 
             if (ForkUpdateLogic.isUpdateAvailable(currentBuild, latestBuild) &&
                 ForkUpdateLogic.isTrustedReleaseUrl(release.htmlUrl, repo)

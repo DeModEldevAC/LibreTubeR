@@ -35,8 +35,9 @@ object ForkUpdateLogic {
 
     /** Only links to the releases of the configured repository are ever opened. */
     fun isTrustedReleaseUrl(url: String, repo: String): Boolean {
+        if (repo.isBlank()) return false
         val prefix = "https://github.com/$repo/releases"
-        return repo.isNotBlank() && url.startsWith(prefix, ignoreCase = true)
+        return url.equals(prefix, ignoreCase = true) || url.startsWith("$prefix/", ignoreCase = true)
     }
 
     /** Only download URLs of release assets of the configured repository are ever fetched. */
@@ -44,7 +45,7 @@ object ForkUpdateLogic {
         if (repo.isBlank()) return false
         val prefix = "https://github.com/$repo/releases/download/"
         if (!url.startsWith(prefix, ignoreCase = true)) return false
-        val tail = url.removePrefix(prefix)
+        val tail = url.substring(prefix.length)
         val parts = tail.split("/")
         return parts.size == 2 && parts.all { it.isNotEmpty() } && !tail.contains("..")
     }

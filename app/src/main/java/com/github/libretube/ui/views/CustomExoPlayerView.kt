@@ -20,7 +20,6 @@ import android.widget.TextView
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
-import androidx.core.os.postDelayed
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isGone
 import androidx.core.view.isInvisible
@@ -151,8 +150,6 @@ class CustomExoPlayerView(
     private var playerViewModel: PlayerViewModel? = null
     private var commonPlayerViewModel: CommonPlayerViewModel? = null
     private var viewLifecycleOwner: LifecycleOwner? = null
-
-    private val handler = Handler(Looper.getMainLooper())
 
     /**
      * The window that needs to be addressed for showing and hiding the system bars
@@ -409,6 +406,7 @@ class CustomExoPlayerView(
     }
 
     fun detachPlayer() {
+        stopPositionUpdates()
         super.setPlayer(null)
     }
 
@@ -417,7 +415,10 @@ class CustomExoPlayerView(
         binding.skipPrev.isInvisible = !PlayingQueue.hasPrev() || isPlayerLocked
         binding.skipNext.isInvisible = !PlayingQueue.hasNext() || isPlayerLocked
 
-        handler.postDelayed(this::syncQueueButtons, 100)
+        runnableHandler.removeCallbacks(this::syncQueueButtons)
+        if (isAttachedToWindow && windowVisibility == View.VISIBLE) {
+            runnableHandler.postDelayed(this::syncQueueButtons, 100)
+        }
     }
 
     /**
@@ -468,8 +469,13 @@ class CustomExoPlayerView(
         // the following logic to set the chapter title can be skipped if no chapters are available
         if (chapters.isEmpty()) return
 
-        // call the function again in 100ms
-        if (enqueueNew) postDelayed(this::setCurrentChapterName, 100)
+        // call the function again in 100ms, with only one pending callback at a time
+        if (enqueueNew) {
+            runnableHandler.removeCallbacks(this::setCurrentChapterName)
+            if (isAttachedToWindow && windowVisibility == View.VISIBLE) {
+                runnableHandler.postDelayed(this::setCurrentChapterName, 100)
+            }
+        }
 
         // if the user is scrubbing the time bar, don't update
         if (scrubbingTimeBar && !forceUpdate) return
@@ -1235,7 +1241,11 @@ class CustomExoPlayerView(
                 if (isLive) context.getString(R.string.live) else DateUtils.formatElapsedTime(
                     position
                 )
-            binding.timeLeft.text = "-${DateUtils.formatElapsedTime(duration - position)}"
+            binding.timeLeft.text = if (duration > position) {
+                "-${DateUtils.formatElapsedTime(duration - position)}"
+            } else {
+                ""
+            }
         }
 
         // The texts are only visible together with the controls, so check less often while those
@@ -1253,13 +1263,24 @@ class CustomExoPlayerView(
             return
         }
         updateCurrentPosition()
+        // Keep the queue/chapter loops alive only while the view is on screen. Otherwise their
+        // self-rescheduling callbacks outlive the player and leak the whole activity.
+        runnableHandler.removeCallbacks(this::syncQueueButtons)
+        runnableHandler.postDelayed(this::syncQueueButtons, 100)
+        if (chaptersViewModel?.chapters?.isNotEmpty() == true) setCurrentChapterName()
     }
 
     private fun stopPositionUpdates() {
         runnableHandler.removeCallbacksAndMessages(UPDATE_POSITION_TOKEN)
+        stopPeriodicUpdates()
     }
 
-    // The position updates must not outlive the screen: they would keep running (and keep the whole
+    private fun stopPeriodicUpdates() {
+        runnableHandler.removeCallbacks(this::syncQueueButtons)
+        runnableHandler.removeCallbacks(this::setCurrentChapterName)
+    }
+
+    // The periodic updates must not outlive the screen: they would keep running (and keep the whole
     // closed player in memory) forever, and they are pointless while the app is in the background.
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()

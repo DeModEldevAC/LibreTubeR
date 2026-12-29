@@ -11,6 +11,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileInputStream
 import java.security.MessageDigest
+import java.util.Locale
 
 /**
  * Android-side helpers for installing a downloaded update APK. The APK is only ever handed to
@@ -43,19 +44,28 @@ object ForkUpdateInstaller {
         runCatching { context.startActivity(intent) }
     }
 
+    /** Opens Android's package installer. Returns false if no installer can handle the file. */
     @Suppress("DEPRECATION") // ACTION_INSTALL_PACKAGE remains the standard way to open the installer
-    fun launchInstall(context: Context, apkFile: File) {
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            apkFile
-        )
-        val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
-            data = uri
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
+    fun launchInstall(context: Context, apkFile: File): Boolean {
+        return runCatching {
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile
+            )
+            val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                data = uri
+                type = "application/vnd.android.package-archive"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (intent.resolveActivity(context.packageManager) == null) {
+                false
+            } else {
+                context.startActivity(intent)
+                true
+            }
+        }.getOrDefault(false)
     }
 
     @Suppress("DEPRECATION") // GET_SIGNATURES is still needed for API 26/27 and as a fallback
@@ -94,6 +104,6 @@ object ForkUpdateInstaller {
     }
 
     private fun ByteArray.toHex(): String {
-        return joinToString("") { "%02x".format(it) }
+        return joinToString("") { "%02x".format(Locale.ROOT, it) }
     }
 }

@@ -590,6 +590,7 @@
     <string name="fork_update_verify_failed">Downloaded update could not be verified.</string>
     <string name="fork_update_install_permission_title">Allow installing updates</string>
     <string name="fork_update_install_permission_body">Android needs permission to install updates from LibreTube. Allow \"Install unknown apps\" for LibreTube in system settings, then tap the update notification again.</string>
+    <string name="fork_update_install_failed">Could not open the Android installer.</string>
     <string name="fork_update_channel_name">App updates</string>
     <string name="fork_update_channel_description">Shows the progress of app update downloads.</string>
 </resources>

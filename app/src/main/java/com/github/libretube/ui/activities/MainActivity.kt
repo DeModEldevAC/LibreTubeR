@@ -112,7 +112,6 @@ class MainActivity : AbstractPlayerHostActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        updateInstallCoordinator.handleIntent(intent)
 
         // show welcome activity on first app startup (or after the update to prospectively v32)
         if (!PreferenceHelper.getBoolean(PreferenceKeys.WELCOME_ACTIVITY_FINISHED, false)) {
@@ -129,6 +128,8 @@ class MainActivity : AbstractPlayerHostActivity() {
             finish()
             return
         }
+
+        updateInstallCoordinator.handleIntent(intent)
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -659,6 +660,11 @@ class MainActivity : AbstractPlayerHostActivity() {
     override fun onResume() {
         super.onResume()
         updateInstallCoordinator.onResume()
+    }
+
+    override fun onDestroy() {
+        updateInstallCoordinator.onDestroy()
+        super.onDestroy()
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {

@@ -47,6 +47,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
@@ -233,6 +234,30 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             PictureInPictureCompat.setPictureInPictureParams(requireActivity(), pipParams)
 
             if (isPlaying && PlayerHelper.sponsorBlockEnabled) startSegmentChecks()
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int
+        ) {
+            super.onPositionDiscontinuity(oldPosition, newPosition, reason)
+            rescheduleSegmentChecks()
+        }
+
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            super.onPlaybackParametersChanged(playbackParameters)
+            rescheduleSegmentChecks()
+        }
+
+        private fun rescheduleSegmentChecks() {
+            if (::playerController.isInitialized &&
+                playerController.isPlaying &&
+                PlayerHelper.sponsorBlockEnabled &&
+                lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            ) {
+                startSegmentChecks()
+            }
         }
 
         override fun onEvents(player: Player, events: Player.Events) {

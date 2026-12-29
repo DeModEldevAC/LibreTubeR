@@ -1,0 +1,49 @@
+# Changelog
+
+Release notes for this LibreTube fork. The `[build-N]` sections are included in the GitHub release
+notes shown by the app's **Check for update** dialog.
+
+## [Unreleased]
+
+## [build-14]
+
+### In-app updates
+- **Update dialog with release notes** — tapping **Check for update** now shows the build title and
+  changelog, with **Download & install** and an **Open on GitHub** fallback.
+- **In-app APK download with progress** — a foreground service downloads the signed APK with a
+  progress notification, **Cancel**, and **Retry**, so it keeps working if you switch apps.
+- **Verified before install** — every download is checked against the GitHub asset size and
+  SHA-256 digest, and its signing certificate must match the installed app before Android's
+  install prompt is shown. Only URLs of this fork's GitHub releases are ever downloaded.
+- **Standard install confirmation** — tapping **Update ready to install** opens Android's normal
+  Install/Update prompt, with a guided **Install unknown apps** settings step if needed. Silent
+  installation is not possible for a sideloaded app.
+- **Updater reliability** — fixed cancellation races and false failure notifications, background
+  retry, repeated install prompts after activity recreation, and stale permission dialogs; old
+  update APKs are cleaned from cache and Android 15 foreground-service timeouts are handled.
+
+### Battery and performance
+- Stopped two self-rescheduling 100 ms player loops (queue buttons and chapter name) from running
+  while the player view is hidden or detached, which previously kept the activity in memory and
+  woke the CPU in the background.
+- SponsorBlock segment checks now reschedule immediately after a seek or playback speed change, so
+  fast playback doesn't skip past short segments between checks.
+- Cleared stale segment bounds when switching videos, shortened the in-segment check interval, and
+  reset cached audio-player time labels when the view is recreated.
+- Fixed negative "time left" text for live streams or videos with unknown duration.
+
+### Previous fork improvements
+- Monthly automatic update checks, battery-aware background work, home recommendations caching
+  (excluded from backups), and automatic retry on playback source errors.
+
+## [build-13]
+
+- Added the in-app update download and install flow with SHA-256 and signing-certificate checks,
+  release notes dialog, progress notification, and Android install handoff.
+- Unit tests for the fork's update decision logic and release asset/digest verification.
+
+## [build-12]
+
+- Build workflow injects the fork repository, build number, and enabled update checks into the app,
+  and verifies the signing certificate before publishing.
+- Monthly automatic update checks and reduced CPU/battery use in background playback and feed work.

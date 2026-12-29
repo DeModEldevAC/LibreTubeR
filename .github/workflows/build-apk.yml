@@ -115,6 +115,45 @@ jobs:
           path: LibreTube-Recommended.apk
           retention-days: 14
 
+      # Build readable release notes (shown as the changelog in the app's update dialog) from
+      # CHANGELOG.md, falling back to the commit list if no section is written for this build yet.
+      - name: Prepare release notes
+        run: |
+          TAG="build-${{ github.run_number }}"
+          NOTES="$(mktemp)"
+          if [ -f CHANGELOG.md ]; then
+            awk -v tag="## [$TAG]" '
+              $0 == tag { flag=1; next }
+              flag && /^## \[/ { exit }
+              flag { print }
+            ' CHANGELOG.md > "$NOTES"
+            if [ ! -s "$NOTES" ]; then
+              awk '
+                $0 == "## [Unreleased]" { flag=1; next }
+                flag && /^## \[/ { exit }
+                flag { print }
+              ' CHANGELOG.md > "$NOTES"
+            fi
+          fi
+          if [ ! -s "$NOTES" ]; then
+            LAST_TAG="$(gh release list --limit 1 --json tagName --jq '.[0].tagName' 2>/dev/null || true)"
+            [ -n "$LAST_TAG" ] || LAST_TAG="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+            echo "### Changes" > "$NOTES"
+            if [ -n "$LAST_TAG" ]; then
+              git log --pretty=format:'- %s' "${LAST_TAG}..HEAD" >> "$NOTES"
+            else
+              git log --pretty=format:'- %s' -20 >> "$NOTES"
+            fi
+            echo "" >> "$NOTES"
+          fi
+          {
+            printf '\n---\n\n'
+            echo "Built $(date -u +%F) on top of LibreTube upstream $(git rev-parse --short upstream/master)."
+            echo "Signing key SHA-256: $EXPECTED_CERT_SHA256"
+          } >> "$NOTES"
+          mv "$NOTES" release-notes.md
+          cat release-notes.md
+
       # The new release is created FIRST; old ones are only removed afterwards, so there is never
       # a moment without a downloadable APK. Link: https://github.com/<you>/LibreTubeR/releases/latest
       - name: Publish release
@@ -124,7 +163,7 @@ jobs:
             --target master \
             --latest \
             --title "LibreTube $APP_VERSION build ${{ github.run_number }}" \
-            --notes "Built $(date -u +%F) on top of LibreTube upstream $(git rev-parse --short upstream/master). Signing key SHA-256: $EXPECTED_CERT_SHA256"
+            --notes-file release-notes.md
 
       - name: Remove old builds
         run: |

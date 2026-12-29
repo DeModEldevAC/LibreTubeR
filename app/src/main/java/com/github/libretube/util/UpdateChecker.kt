@@ -111,12 +111,13 @@ class UpdateChecker(private val context: Context) {
     }
 
     private fun sanitizeChangelog(changelog: String): String {
-        return changelog.substringBeforeLast("**Full Changelog**")
+        return changelog.substringBefore("\n---")
+            .substringBeforeLast("**Full Changelog**")
             .replace(Regex("in https://github\\.com/\\S+"), "")
             .lines().joinToString("\n") { line ->
-                if (line.startsWith("##")) line.uppercase(Locale.ROOT) + " :" else line
+                val heading = Regex("^#{2,6}\\s+(.*)$").find(line)
+                if (heading != null) heading.groupValues[1].uppercase(Locale.ROOT) + ":" else line
             }
-            .replace("## ", "")
             .replace(">", "")
             .replace("*", "•")
             .lines()

@@ -52,6 +52,18 @@ jobs:
           distribution: temurin
           cache: gradle
 
+      # Tell the app which build it is, so that its update check can tell whether there's a newer one
+      - name: Set build info
+        run: |
+          cat > app/src/main/res/values/fork_build.xml <<XML
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="fork_repo" translatable="false">${{ github.repository }}</string>
+              <integer name="fork_build_number">${{ github.run_number }}</integer>
+              <bool name="fork_update_checks_default">true</bool>
+          </resources>
+          XML
+
       # one retry, because dependency downloads occasionally fail for network reasons
       - name: Build
         run: |

@@ -30,6 +30,8 @@ object IntentData {
     const val duration = "duration"
     const val appUpdateChangelog = "updateChangelog"
     const val appUpdateURL = "updateURL"
+    const val appUpdateInfo = "updateInfo"
+    const val appUpdateAsset = "updateAsset"
     const val backupFile = "backupFile"
     const val playlistTask = "playlistTask"
     const val loginTask = "loginTask"

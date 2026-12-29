@@ -579,4 +579,17 @@
     <string name="import_temp_playlist_summary">Do you want to create a new playlist named \'%1$s\'? The playlist will contain %2$d videos.</string>
     <string name="comment_verified">Verified</string>
     <string name="comment_pinned">Pinned</string>
+    <!-- Fork in-app updater -->
+    <string name="fork_download_and_install">Download &amp; install</string>
+    <string name="fork_open_on_github">Open on GitHub</string>
+    <string name="fork_open_settings">Open settings</string>
+    <string name="fork_update_downloading">Downloading update…</string>
+    <string name="fork_update_ready_title">Update ready to install</string>
+    <string name="fork_update_ready_body">Tap to install the downloaded update.</string>
+    <string name="fork_update_download_failed">Could not download the update.</string>
+    <string name="fork_update_verify_failed">Downloaded update could not be verified.</string>
+    <string name="fork_update_install_permission_title">Allow installing updates</string>
+    <string name="fork_update_install_permission_body">Android needs permission to install updates from LibreTube. Allow \"Install unknown apps\" for LibreTube in system settings, then tap the update notification again.</string>
+    <string name="fork_update_channel_name">App updates</string>
+    <string name="fork_update_channel_description">Shows the progress of app update downloads.</string>
 </resources>

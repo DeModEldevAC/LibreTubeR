@@ -65,6 +65,7 @@ import com.github.libretube.ui.models.SubscriptionsViewModel
 import com.github.libretube.ui.preferences.BackupRestoreSettings
 import com.github.libretube.ui.preferences.BackupRestoreSettings.Companion.FILETYPE_ANY
 import com.github.libretube.util.UpdateChecker
+import com.github.libretube.util.UpdateInstallCoordinator
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.navigation.NavigationBarMenuView
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +77,7 @@ class MainActivity : AbstractPlayerHostActivity() {
 
     lateinit var navController: NavController
     private var startFragmentId = R.id.homeFragment
+    private val updateInstallCoordinator by lazy { UpdateInstallCoordinator(this) }
 
     private val subscriptionsViewModel: SubscriptionsViewModel by viewModels()
 
@@ -110,6 +112,7 @@ class MainActivity : AbstractPlayerHostActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        updateInstallCoordinator.handleIntent(intent)
 
         // show welcome activity on first app startup (or after the update to prospectively v32)
         if (!PreferenceHelper.getBoolean(PreferenceKeys.WELCOME_ACTIVITY_FINISHED, false)) {
@@ -649,7 +652,13 @@ class MainActivity : AbstractPlayerHostActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         this.intent = intent
+        updateInstallCoordinator.handleIntent(intent)
         loadIntentData()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateInstallCoordinator.onResume()
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {

@@ -1,5 +1,6 @@
 package com.github.libretube.helpers
 
+import com.github.libretube.LibreTubeApp
 import com.github.libretube.api.JsonHelper
 import com.github.libretube.api.MediaServiceRepository
 import com.github.libretube.api.obj.StreamItem
@@ -16,6 +17,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import java.io.File
 import kotlin.random.Random
 
 /**
@@ -57,12 +59,21 @@ object RecommendationsHelper {
     private const val CHANNEL_AFFINITY_CAP = 3
     private const val JITTER = 0.2
 
-    private const val CACHE_KEY = "recommendations_cache"
+    /**
+     * The cache lives in the app's cache folder: unlike the settings it is not included in
+     * backups, and it is removed when the user clears the app cache.
+     */
+    private const val CACHE_FILE_NAME = "recommendations.json"
+
+    /** Earlier versions kept the cache in the settings, where it ended up in backups. */
+    private const val LEGACY_CACHE_KEY = "recommendations_cache"
 
     /** The cached recommendations are only refreshed (without the user asking) after this time. */
     const val CACHE_TTL_MILLIS = 3L * 60 * 60 * 1000
 
     private class Candidate(val item: StreamItem, var score: Double)
+
+    private val cacheFile get() = File(LibreTubeApp.instance.cacheDir, CACHE_FILE_NAME)
 
     /**
      * The last successfully built recommendations, stored so that they can be shown instantly
@@ -80,7 +91,10 @@ object RecommendationsHelper {
      */
     suspend fun getCached(): CachedRecommendations? = withContext(Dispatchers.IO) {
         try {
-            val raw = PreferenceHelper.getString(CACHE_KEY, "")
+            val file = cacheFile
+            if (!file.exists()) return@withContext null
+
+            val raw = file.readText()
             if (raw.isBlank()) return@withContext null
 
             val cached = JsonHelper.json.decodeFromString<CachedRecommendations>(raw)
@@ -89,7 +103,8 @@ object RecommendationsHelper {
                 hideWatched = true,
                 showUpcoming = false
             )
-            if (unwatched.isEmpty()) null else CachedRecommendations(cached.timestampMillis, unwatched)
+            if (unwatched.isEmpty()) return@withContext null
+            CachedRecommendations(cached.timestampMillis, unwatched)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -101,7 +116,12 @@ object RecommendationsHelper {
     private fun saveCache(items: List<StreamItem>) {
         try {
             val cache = CachedRecommendations(System.currentTimeMillis(), items)
-            PreferenceHelper.putString(CACHE_KEY, JsonHelper.json.encodeToString(cache))
+            cacheFile.writeText(JsonHelper.json.encodeToString(cache))
+
+            // remove the copy that older versions left in the settings
+            if (PreferenceHelper.settings.contains(LEGACY_CACHE_KEY)) {
+                PreferenceHelper.settings.edit().remove(LEGACY_CACHE_KEY).apply()
+            }
         } catch (e: Exception) {
             // not being able to cache is not a problem
         }
@@ -134,8 +154,8 @@ object RecommendationsHelper {
         val ranked = candidates.values
             .onEach { candidate ->
                 val timesWatched = candidate.item.uploaderUrl?.let { channelCounts[it] } ?: 0
-                candidate.score += minOf(timesWatched, CHANNEL_AFFINITY_CAP) * CHANNEL_AFFINITY_BONUS
-                candidate.score += Random.nextDouble() * JITTER
+                val affinity = minOf(timesWatched, CHANNEL_AFFINITY_CAP) * CHANNEL_AFFINITY_BONUS
+                candidate.score += affinity + Random.nextDouble() * JITTER
             }
             .sortedByDescending { it.score }
             .take(MAX_CANDIDATES_TO_CHECK)

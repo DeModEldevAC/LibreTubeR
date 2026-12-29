@@ -35,7 +35,7 @@ class ForkUpdateLogicTest {
     fun automaticCheckDueAfterMonthOrClockChange() {
         val now = 1_800_000_000_000L
         assertTrue(ForkUpdateLogic.isCheckDue(0L, now))
-        assertTrue(ForkUpdateLogic.isCheckDue(now, now))
+        assertFalse(ForkUpdateLogic.isCheckDue(now, now))
         assertTrue(ForkUpdateLogic.isCheckDue(now - ForkUpdateLogic.CHECK_INTERVAL_MS, now))
         assertFalse(ForkUpdateLogic.isCheckDue(now - ForkUpdateLogic.CHECK_INTERVAL_MS + 1, now))
         assertTrue(ForkUpdateLogic.isCheckDue(now + 1000L, now))

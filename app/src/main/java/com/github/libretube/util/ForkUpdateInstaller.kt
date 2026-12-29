@@ -43,6 +43,7 @@ object ForkUpdateInstaller {
         runCatching { context.startActivity(intent) }
     }
 
+    @Suppress("DEPRECATION") // ACTION_INSTALL_PACKAGE remains the standard way to open the installer
     fun launchInstall(context: Context, apkFile: File) {
         val uri = FileProvider.getUriForFile(
             context,
@@ -57,6 +58,7 @@ object ForkUpdateInstaller {
         context.startActivity(intent)
     }
 
+    @Suppress("DEPRECATION") // GET_SIGNATURES is still needed for API 26/27 and as a fallback
     fun hasMatchingSignature(context: Context, apkFile: File): Boolean {
         val signingFlags = PackageManager.GET_SIGNATURES or
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

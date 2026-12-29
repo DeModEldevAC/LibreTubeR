@@ -58,7 +58,8 @@ object ForkUpdateLogic {
     /** The expected SHA-256 hex digest of a GitHub release asset, if provided. */
     fun expectedSha256(asset: ReleaseAsset): String? {
         val digest = asset.digest?.trim() ?: return null
-        val hex = digest.removePrefix("sha256:")
+        if (!digest.startsWith("sha256:", ignoreCase = true)) return null
+        val hex = digest.substring("sha256:".length)
         return hex.takeIf { SHA256_HEX_REGEX.matches(it) }?.lowercase()
     }
 }

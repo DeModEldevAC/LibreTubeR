@@ -159,11 +159,15 @@ jobs:
       - name: Publish release
         run: |
           TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" LibreTube-Recommended.apk \
-            --target master \
-            --latest \
-            --title "LibreTube $APP_VERSION build ${{ github.run_number }}" \
-            --notes-file release-notes.md
+          create_release() {
+            gh release create "$TAG" LibreTube-Recommended.apk \
+              --target master \
+              --latest \
+              --title "LibreTube $APP_VERSION build ${{ github.run_number }}" \
+              --notes-file release-notes.md
+          }
+          # GitHub occasionally returns a transient 500 here; never lose a signed build over it
+          create_release || { sleep 10; create_release; }
 
       - name: Remove old builds
         run: |

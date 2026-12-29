@@ -29,6 +29,7 @@ import com.github.libretube.util.ForkUpdateLogic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
@@ -108,6 +109,7 @@ class UpdateDownloadService : LifecycleService() {
         stopSelf()
     }
 
+    @OptIn(InternalCoroutinesApi::class)
     private suspend fun CoroutineScope.download(
         release: UpdateInfo,
         asset: ReleaseAsset,
@@ -182,7 +184,7 @@ class UpdateDownloadService : LifecycleService() {
                     throw IOException("APK digest mismatch")
                 }
             }
-            if (!ForkUpdateInstaller.hasMatchingSignature(this, partFile)) {
+            if (!ForkUpdateInstaller.hasMatchingSignature(this@UpdateDownloadService, partFile)) {
                 throw IOException("APK signing certificate mismatch")
             }
 
@@ -191,7 +193,10 @@ class UpdateDownloadService : LifecycleService() {
                 targetFile.toPath(),
                 StandardCopyOption.REPLACE_EXISTING
             )
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            ServiceCompat.stopForeground(
+                this@UpdateDownloadService,
+                ServiceCompat.STOP_FOREGROUND_REMOVE
+            )
             showReadyNotification(targetFile, release.htmlUrl)
             stopSelf(startId)
         } catch (e: CancellationException) {
@@ -211,7 +216,10 @@ class UpdateDownloadService : LifecycleService() {
             } else {
                 R.string.fork_update_download_failed
             }
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            ServiceCompat.stopForeground(
+                this@UpdateDownloadService,
+                ServiceCompat.STOP_FOREGROUND_REMOVE
+            )
             showFailedNotification(release, asset, repo, reason)
             stopSelf(startId)
         }

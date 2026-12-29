@@ -27,6 +27,7 @@ import com.github.libretube.ui.activities.MainActivity
 import com.github.libretube.util.ForkUpdateInstaller
 import com.github.libretube.util.ForkUpdateLogic
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -107,7 +108,12 @@ class UpdateDownloadService : LifecycleService() {
         stopSelf()
     }
 
-    private suspend fun download(release: UpdateInfo, asset: ReleaseAsset, repo: String, startId: Int) {
+    private suspend fun CoroutineScope.download(
+        release: UpdateInfo,
+        asset: ReleaseAsset,
+        repo: String,
+        startId: Int
+    ) {
         val dir = File(cacheDir, APK_DIR).apply { mkdirs() }
         // clear stale files from an earlier update, including a completed APK left in cache
         runCatching { dir.listFiles()?.forEach { it.delete() } }

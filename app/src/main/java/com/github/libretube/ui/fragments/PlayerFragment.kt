@@ -74,6 +74,7 @@ import com.github.libretube.extensions.serializableExtra
 import com.github.libretube.extensions.toID
 import com.github.libretube.extensions.togglePlayPauseState
 import com.github.libretube.extensions.updateIfChanged
+import com.github.libretube.helpers.AutoRetryPolicy
 import com.github.libretube.helpers.BackgroundHelper
 import com.github.libretube.helpers.DownloadHelper
 import com.github.libretube.helpers.ImageHelper
@@ -115,6 +116,8 @@ import com.google.android.material.snackbar.Snackbar
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -334,14 +337,31 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         override fun onPlayerError(error: PlaybackException) {
             super.onPlayerError(error)
             disableController()
-            with (playerBackgroundBinding.errorNoticeLayout) {
-                root.isVisible = true
-                error.message?.also {
-                    errorNoticeMessageText.text = it
+
+            errorNoticeJob?.cancel()
+            if (AutoRetryPolicy.isRetryable(error.errorCode)) {
+                // The player service reloads the video by itself after such errors. Wait a moment
+                // before showing the error, so that it never appears if that works out.
+                errorNoticeJob = lifecycleScope.launch {
+                    delay(ERROR_NOTICE_DELAY_MS)
+                    if (_binding != null) showErrorNotice(error)
                 }
-                errorNoticeRetryButton.isVisible =
-                    error.errorCode != CustomPlaybackException.ERROR_CONTENT_NOT_AVAILABLE
+            } else {
+                showErrorNotice(error)
             }
+        }
+    }
+
+    private var errorNoticeJob: Job? = null
+
+    private fun showErrorNotice(error: PlaybackException) {
+        with (playerBackgroundBinding.errorNoticeLayout) {
+            root.isVisible = true
+            error.message?.also {
+                errorNoticeMessageText.text = it
+            }
+            errorNoticeRetryButton.isVisible =
+                error.errorCode != CustomPlaybackException.ERROR_CONTENT_NOT_AVAILABLE
         }
     }
 
@@ -353,6 +373,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         ): ListenableFuture<SessionResult> {
             when (command.customAction) {
                 AbstractPlayerService.ON_NAVIGATE_VIDEO_ACTION_CALLBACK -> {
+                    errorNoticeJob?.cancel()
                     playerBackgroundBinding.errorNoticeLayout.root.isGone = true
                     playerBackgroundBinding.errorNoticeLayout.errorNoticeMessageText.text = ""
                     toggleVideoInfoVisibility(false)
@@ -1510,3 +1531,6 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         return ::streams.isInitialized && streams.isLive
     }
 }
+
+/** How long a retryable playback error is held back, to give the automatic retry a chance. */
+private const val ERROR_NOTICE_DELAY_MS = 2_000L

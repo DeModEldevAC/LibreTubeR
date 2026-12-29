@@ -96,6 +96,9 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            // give the service the chance to recover on its own before bothering the user
+            if (tryRecoverFromError(error)) return
+
             // show a toast on errors
             toastFromMainThread(error.localizedMessage.orEmpty())
         }
@@ -285,6 +288,12 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
             startPlayback()
         }
     }
+
+    /**
+     * Called when the player failed. Return true if the error is being handled (e.g. by retrying
+     * automatically), in which case the user isn't notified.
+     */
+    protected open fun tryRecoverFromError(error: PlaybackException): Boolean = false
 
     protected fun setSponsorBlockSegments(segments: List<Segment>) {
         sponsorBlockSegments = segments

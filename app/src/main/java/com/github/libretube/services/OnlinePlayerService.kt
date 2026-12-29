@@ -2,6 +2,7 @@ package com.github.libretube.services
 
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -33,6 +34,7 @@ import com.github.libretube.extensions.parcelable
 import com.github.libretube.extensions.setMetadata
 import com.github.libretube.extensions.toastFromMainThread
 import com.github.libretube.extensions.updateParameters
+import com.github.libretube.helpers.AutoRetryPolicy
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PlayerHelper.getSubtitleRoleFlags
 import com.github.libretube.parcelable.PlayerData
@@ -61,6 +63,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
     private var playlistId: String? = null
     private var channelId: String? = null
     private var startTimestampSeconds: Long? = null
+    private val autoRetryPolicy = AutoRetryPolicy()
 
     /**
      * The response that gets when called the Api.
@@ -188,6 +191,28 @@ open class OnlinePlayerService : AbstractPlayerService() {
 
         fetchVideoInfoJob?.join()
         fetchVideoInfoJob = null
+    }
+
+    /**
+     * Reloads the video by itself (like the "Retry" button, but at the position where it failed)
+     * if playback fails because of a network or loading problem.
+     */
+    override fun tryRecoverFromError(error: PlaybackException): Boolean {
+        if (!AutoRetryPolicy.isRetryable(error.errorCode) || streams?.isLive == true) return false
+
+        val failedVideoId = videoId
+        val delayMs = autoRetryPolicy.nextDelayMs(failedVideoId, SystemClock.elapsedRealtime())
+            ?: return false
+
+        handler.postDelayed({
+            // do nothing if the user already retried manually or switched to another video
+            val stillFailed = exoPlayer?.playerError != null && videoId == failedVideoId
+            if (stillFailed) {
+                startTimestampSeconds = (exoPlayer?.currentPosition ?: 0L) / 1000
+                navigateVideo(failedVideoId)
+            }
+        }, delayMs)
+        return true
     }
 
     private fun configurePlayer(seekToPositionMs: Long) {

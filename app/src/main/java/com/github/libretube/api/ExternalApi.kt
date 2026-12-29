@@ -27,6 +27,10 @@ interface ExternalApi {
     @GET(GITHUB_API_URL)
     suspend fun getLatestRelease(): UpdateInfo
 
+    // fetch the latest release of any repository, e.g. of a fork
+    @GET
+    suspend fun getLatestRelease(@Url url: String): UpdateInfo
+
     @GET("$RYD_API_URL/votes")
     suspend fun getVotes(@Query("videoId") videoId: String): VoteInfo
 

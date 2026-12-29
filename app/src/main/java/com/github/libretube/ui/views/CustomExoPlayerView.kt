@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.text.format.DateUtils
 import android.util.AttributeSet
 import android.view.KeyEvent
@@ -395,7 +396,7 @@ class CustomExoPlayerView(
             if (isFullscreen()) toggleSystemBars(!isPlayerLocked)
         }
 
-        updateCurrentPosition()
+        startPositionUpdates()
     }
 
     /**
@@ -1207,6 +1208,10 @@ class CustomExoPlayerView(
         }
     }
 
+    private var lastShownPositionSeconds = -1L
+    private var lastShownDurationSeconds = -1L
+    private var lastShownLive = false
+
     /**
      * Set the current position text (e.g. "10:00 - 17:37"). This does not set the timebar
      * progress, ExoPlayer handles that automatically.
@@ -1215,15 +1220,60 @@ class CustomExoPlayerView(
     private fun updateCurrentPosition() {
         val position = player?.currentPosition?.div(1000) ?: 0
         val duration = player?.duration?.takeIf { it != C.TIME_UNSET }?.div(1000) ?: 0
-        val timeLeft = duration - position
+        val isLive = playerCallback.isVideoLive()
 
-        binding.position.text =
-            if (playerCallback.isVideoLive()) context.getString(R.string.live) else DateUtils.formatElapsedTime(
-                position
-            )
-        binding.timeLeft.text = "-${DateUtils.formatElapsedTime(timeLeft)}"
+        // the texts only change once per second, so don't format and set them more often than that
+        if (position != lastShownPositionSeconds ||
+            duration != lastShownDurationSeconds ||
+            isLive != lastShownLive
+        ) {
+            lastShownPositionSeconds = position
+            lastShownDurationSeconds = duration
+            lastShownLive = isLive
 
-        runnableHandler.postDelayed(100, UPDATE_POSITION_TOKEN, this::updateCurrentPosition)
+            binding.position.text =
+                if (isLive) context.getString(R.string.live) else DateUtils.formatElapsedTime(
+                    position
+                )
+            binding.timeLeft.text = "-${DateUtils.formatElapsedTime(duration - position)}"
+        }
+
+        // The texts are only visible together with the controls, so check less often while those
+        // are hidden. There's always only one scheduled update.
+        val delayMs = if (isControllerFullyVisible) 250L else 500L
+        runnableHandler.removeCallbacksAndMessages(UPDATE_POSITION_TOKEN)
+        runnableHandler.postDelayed(delayMs, UPDATE_POSITION_TOKEN, this::updateCurrentPosition)
+    }
+
+    /**
+     * Start updating the position texts, if the player is set up and actually on screen.
+     */
+    private fun startPositionUpdates() {
+        if (!::playerCallback.isInitialized || !isAttachedToWindow || windowVisibility != View.VISIBLE) {
+            return
+        }
+        updateCurrentPosition()
+    }
+
+    private fun stopPositionUpdates() {
+        runnableHandler.removeCallbacksAndMessages(UPDATE_POSITION_TOKEN)
+    }
+
+    // The position updates must not outlive the screen: they would keep running (and keep the whole
+    // closed player in memory) forever, and they are pointless while the app is in the background.
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        startPositionUpdates()
+    }
+
+    override fun onDetachedFromWindow() {
+        stopPositionUpdates()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == View.VISIBLE) startPositionUpdates() else stopPositionUpdates()
     }
 
     /**

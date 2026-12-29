@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Information about this build of the fork, used by the update check.
+    The build workflow (.github/workflows/build-apk.yml) replaces this file with the real values;
+    with these defaults the app checks for updates of the original LibreTube like it always did.
+-->
+<resources>
+    <!-- "owner/repository" whose releases to check for new builds; empty = original LibreTube -->
+    <string name="fork_repo" translatable="false"></string>
+    <integer name="fork_build_number">0</integer>
+    <!-- whether the automatic (about monthly) update check is on unless the user decides otherwise -->
+    <bool name="fork_update_checks_default">false</bool>
+</resources>

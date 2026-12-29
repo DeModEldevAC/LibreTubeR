@@ -80,6 +80,7 @@ import com.github.libretube.helpers.DownloadHelper
 import com.github.libretube.helpers.ImageHelper
 import com.github.libretube.helpers.NavigationHelper
 import com.github.libretube.helpers.PlayerHelper
+import com.github.libretube.helpers.SegmentPolling
 import com.github.libretube.helpers.PlayerHelper.getCurrentSegment
 import com.github.libretube.helpers.ShareHelper
 import com.github.libretube.helpers.ThemeHelper
@@ -231,12 +232,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             PictureInPictureCompat.setPictureInPictureParams(requireActivity(), pipParams)
 
-            if (isPlaying && PlayerHelper.sponsorBlockEnabled) {
-                handler.postDelayed(
-                    this@PlayerFragment::checkForSegments,
-                    100
-                )
-            }
+            if (isPlaying && PlayerHelper.sponsorBlockEnabled) startSegmentChecks()
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
@@ -972,6 +968,14 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
         // re-enable and load video stream
         setVideoTrackTypeDisabled(false)
+
+        // the segment checks stop while the app is in the background
+        if (::playerController.isInitialized &&
+            playerController.isPlaying &&
+            PlayerHelper.sponsorBlockEnabled
+        ) {
+            startSegmentChecks()
+        }
     }
 
     private fun setAutoPlayCountdownEnabled(enabled: Boolean) {
@@ -1065,14 +1069,47 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         }
     }
 
+    private val segmentCheckRunnable = Runnable { checkForSegments() }
+
+    /** The (start, end) of the segments in milliseconds, and the list they were calculated from. */
+    private var segmentBoundsMs = listOf<Pair<Long, Long>>()
+    private var segmentBoundsSource: List<Segment>? = null
+
+    /**
+     * (Re)starts the regular check for SponsorBlock segments. There's only ever one scheduled.
+     */
+    private fun startSegmentChecks() {
+        handler.removeCallbacks(segmentCheckRunnable)
+        handler.postDelayed(segmentCheckRunnable, 100)
+    }
+
+    private fun nextSegmentCheckDelayMs(segments: List<Segment>): Long {
+        if (segmentBoundsSource !== segments) {
+            segmentBoundsSource = segments
+            segmentBoundsMs = segments.map {
+                val (start, end) = it.segmentStartAndEnd
+                (start * 1000f).toLong() to (end * 1000f).toLong()
+            }
+        }
+        return SegmentPolling.nextDelayMs(
+            segmentBoundsMs,
+            playerController.currentPosition,
+            playerController.playbackParameters.speed
+        )
+    }
+
     private fun checkForSegments() {
         if (!playerController.isPlaying || !PlayerHelper.sponsorBlockEnabled) return
 
-        handler.postDelayed(this::checkForSegments, 100)
-        if (viewModel.segments.value.isNullOrEmpty()) return
+        // the skip button isn't visible in the background, onResume starts the checks again
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+
+        val segments = viewModel.segments.value.orEmpty()
+        handler.postDelayed(segmentCheckRunnable, nextSegmentCheckDelayMs(segments))
+        if (segments.isEmpty()) return
 
         val segmentData = playerController.getCurrentSegment(
-            viewModel.segments.value.orEmpty(),
+            segments,
             viewModel.sponsorBlockConfig
         )
 

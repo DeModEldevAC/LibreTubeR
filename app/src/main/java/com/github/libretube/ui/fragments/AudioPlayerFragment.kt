@@ -4,8 +4,6 @@ import android.annotation.SuppressLint
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.text.format.DateUtils
 import android.view.View
 import androidx.activity.BackEventCompat
@@ -32,6 +30,7 @@ import com.github.libretube.databinding.FragmentAudioPlayerBinding
 import com.github.libretube.enums.PlayerCommand
 import com.github.libretube.extensions.navigateVideo
 import com.github.libretube.extensions.normalize
+import com.github.libretube.extensions.repeatWhileStarted
 import com.github.libretube.extensions.seekBy
 import com.github.libretube.extensions.toID
 import com.github.libretube.extensions.togglePlayPauseState
@@ -61,6 +60,7 @@ import com.github.libretube.ui.sheets.SleepTimerSheet
 import com.github.libretube.ui.sheets.VideoOptionsBottomSheet
 import com.github.libretube.util.DataSaverMode
 import com.github.libretube.util.PlayingQueue
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
@@ -78,7 +78,10 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
     private var transitionStartId = 0
     private var transitionEndId = 0
 
-    private var handler = Handler(Looper.getMainLooper())
+    private var seekBarJob: Job? = null
+    private var chapterJob: Job? = null
+    private var lastShownDurationSeconds = -1L
+    private var lastShownPositionSeconds = -1L
     private var isPaused = !PlayerHelper.playAutomatically
 
     var isOffline: Boolean = false
@@ -235,7 +238,9 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
 
         if (!PlayerHelper.playAutomatically) updatePlayPauseButton()
 
-        updateChapterIndex()
+        // only while the screen is visible, not while the app is in the background
+        chapterJob?.cancel()
+        chapterJob = viewLifecycleOwner.repeatWhileStarted(500) { updateChapterIndex() }
 
         val onBackPressedCallback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -394,7 +399,10 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
         binding.timeBar.addOnChangeListener { _, value, fromUser ->
             if (fromUser) playerController?.seekTo(value.toLong() * 1000)
         }
-        updateSeekBar()
+
+        // only while the screen is visible, not while the app is in the background
+        seekBarJob?.cancel()
+        seekBarJob = viewLifecycleOwner.repeatWhileStarted(250) { updateSeekBar() }
     }
 
     /**
@@ -407,26 +415,34 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
             binding.timeBar.value = 0f
             binding.duration.text = ""
             binding.currentPosition.text = ""
-            handler.postDelayed(this::updateSeekBar, 100)
+            lastShownDurationSeconds = -1L
+            lastShownPositionSeconds = -1L
             return
         }
         val currentPosition = playerController?.currentPosition?.toFloat() ?: 0f
 
-        // set the text for the indicators
-        binding.duration.text = DateUtils.formatElapsedTime(duration / 1000)
-        binding.currentPosition.text = DateUtils.formatElapsedTime(
-            (currentPosition / 1000).toLong()
-        )
+        // the texts only change once per second, so don't format and set them more often than that
+        val durationSeconds = duration / 1000
+        if (durationSeconds != lastShownDurationSeconds) {
+            lastShownDurationSeconds = durationSeconds
+            binding.duration.text = DateUtils.formatElapsedTime(durationSeconds)
+        }
+        val positionSeconds = (currentPosition / 1000).toLong()
+        if (positionSeconds != lastShownPositionSeconds) {
+            lastShownPositionSeconds = positionSeconds
+            binding.currentPosition.text = DateUtils.formatElapsedTime(positionSeconds)
+        }
 
         // update the time bar current value and maximum value
-        binding.timeBar.valueTo = (duration / 1000).toFloat()
-        binding.timeBar.value = clamp(
+        // the slider crashes if its maximum isn't larger than its minimum (e.g. for very short audio)
+        val maxValue = durationSeconds.toFloat().coerceAtLeast(1f)
+        if (binding.timeBar.valueTo != maxValue) binding.timeBar.valueTo = maxValue
+        val value = clamp(
             currentPosition / 1000,
             binding.timeBar.valueFrom,
             binding.timeBar.valueTo
         )
-
-        handler.postDelayed(this::updateSeekBar, 200)
+        if (binding.timeBar.value != value) binding.timeBar.value = value
     }
 
     private fun updatePlayPauseButton() {
@@ -529,7 +545,6 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
 
     private fun updateChapterIndex() {
         if (_binding == null) return
-        handler.postDelayed(this::updateChapterIndex, 100)
 
         val currentIndex =
             PlayerHelper.getCurrentChapterIndex(

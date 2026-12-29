@@ -38,6 +38,7 @@ import com.github.libretube.extensions.toID
 import com.github.libretube.extensions.toastFromMainThread
 import com.github.libretube.extensions.updateParameters
 import com.github.libretube.helpers.PlayerHelper
+import com.github.libretube.helpers.SegmentPolling
 import com.github.libretube.helpers.PlayerHelper.getCurrentSegment
 import com.github.libretube.ui.activities.MainActivity
 import com.github.libretube.util.DefaultTrackSelectorWithAudioQualitySupport
@@ -74,6 +75,9 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
      * A single shared runnable, so that there can never be more than one segment check scheduled.
      */
     private val segmentCheckRunnable = Runnable { checkForSegments() }
+
+    /** The (start, end) of all segments in milliseconds, to decide how soon to check again. */
+    private var segmentBoundsMs = listOf<Pair<Long, Long>>()
 
     /**
      * Whether the service should automatically play the next video after the current video finished.
@@ -297,6 +301,10 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
 
     protected fun setSponsorBlockSegments(segments: List<Segment>) {
         sponsorBlockSegments = segments
+        segmentBoundsMs = segments.map {
+            val (start, end) = it.segmentStartAndEnd
+            (start * 1000f).toLong() to (end * 1000f).toLong()
+        }
         if (!PlayerHelper.sponsorBlockEnabled) return
 
         updatePlaylistMetadata {
@@ -330,10 +338,19 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
      * [updateSegmentChecks].
      */
     private fun checkForSegments() {
-        if (exoPlayer?.isPlaying != true) return
-        handler.postDelayed(segmentCheckRunnable, 100)
+        val player = exoPlayer?.takeIf { it.isPlaying } ?: return
 
-        val (currentSegment, sbSkipOption) = exoPlayer?.getCurrentSegment(
+        // check again soon if a segment is about to start, otherwise there's no need to hurry
+        handler.postDelayed(
+            segmentCheckRunnable,
+            SegmentPolling.nextDelayMs(
+                segmentBoundsMs,
+                player.currentPosition,
+                player.playbackParameters.speed
+            )
+        )
+
+        val (currentSegment, sbSkipOption) = player.getCurrentSegment(
             sponsorBlockSegments,
             sponsorBlockConfig
         ) ?: return

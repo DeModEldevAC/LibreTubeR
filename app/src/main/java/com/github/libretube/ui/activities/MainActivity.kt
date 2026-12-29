@@ -181,7 +181,8 @@ class MainActivity : AbstractPlayerHostActivity() {
         }
 
         // Check update automatically
-        if (PreferenceHelper.getBoolean(PreferenceKeys.AUTOMATIC_UPDATE_CHECKS, false)) {
+        val automaticChecksDefault = resources.getBoolean(R.bool.fork_update_checks_default)
+        if (PreferenceHelper.getBoolean(PreferenceKeys.AUTOMATIC_UPDATE_CHECKS, automaticChecksDefault)) {
             lifecycleScope.launch(Dispatchers.IO) {
                 UpdateChecker(this@MainActivity).checkUpdate(false)
             }

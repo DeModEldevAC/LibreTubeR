@@ -11,13 +11,22 @@ import com.github.libretube.constants.IntentData.appUpdateChangelog
 import com.github.libretube.constants.IntentData.appUpdateURL
 import com.github.libretube.extensions.TAG
 import com.github.libretube.extensions.toastFromMainDispatcher
+import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.ui.dialogs.UpdateAvailableDialog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
 class UpdateChecker(private val context: Context) {
     suspend fun checkUpdate(isManualCheck: Boolean = false) {
+        // builds of the fork look for new builds of the fork, not of the original LibreTube
+        val forkRepo = context.getString(R.string.fork_repo)
+        if (forkRepo.isNotBlank()) {
+            checkForkUpdate(forkRepo, isManualCheck)
+            return
+        }
+
         val currentAppVersion = BuildConfig.VERSION_NAME.filter { it.isDigit() }.toInt()
 
         try {
@@ -35,6 +44,42 @@ class UpdateChecker(private val context: Context) {
             }
         } catch (e: Exception) {
             e.printStackTrace()
+        }
+    }
+
+    /**
+     * Compares the build number of this app with the one of the latest release of the fork. The
+     * automatic check (isManualCheck = false) runs at most once a month.
+     */
+    private suspend fun checkForkUpdate(repo: String, isManualCheck: Boolean) {
+        val now = System.currentTimeMillis()
+        val lastCheck = PreferenceHelper.getLong(LAST_UPDATE_CHECK_KEY, 0L)
+        if (!isManualCheck && !ForkUpdateLogic.isCheckDue(lastCheck, now)) return
+
+        try {
+            val release = RetrofitInstance.externalApi.getLatestRelease(
+                "https://api.github.com/repos/$repo/releases/latest"
+            )
+            // only remember the check if it worked, otherwise try again the next time
+            PreferenceHelper.putLong(LAST_UPDATE_CHECK_KEY, now)
+
+            val currentBuild = context.resources.getInteger(R.integer.fork_build_number)
+            val latestBuild = ForkUpdateLogic.parseBuildNumber(release.name)
+
+            if (ForkUpdateLogic.isUpdateAvailable(currentBuild, latestBuild) &&
+                ForkUpdateLogic.isTrustedReleaseUrl(release.htmlUrl, repo)
+            ) {
+                withContext(Dispatchers.Main) {
+                    showUpdateAvailableDialog(release.body, release.htmlUrl)
+                }
+            } else if (isManualCheck) {
+                context.toastFromMainDispatcher(R.string.app_uptodate)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG(), "Checking for updates failed", e)
+            if (isManualCheck) context.toastFromMainDispatcher(R.string.unknown_error)
         }
     }
 
@@ -66,5 +111,9 @@ class UpdateChecker(private val context: Context) {
             .replace("*", "•")
             .lines()
             .joinToString("\n") { it.trim() }
+    }
+
+    private companion object {
+        const val LAST_UPDATE_CHECK_KEY = "last_update_check"
     }
 }

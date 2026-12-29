@@ -19,7 +19,9 @@ class MainSettings : BasePreferenceFragment() {
         setPreferencesFromResource(R.xml.settings, rootKey)
 
         val update = findPreference<Preference>("update")
-        update?.summary = "v${BuildConfig.VERSION_NAME}"
+        val forkBuild = requireContext().resources.getInteger(R.integer.fork_build_number)
+        update?.summary = "v${BuildConfig.VERSION_NAME}" +
+                if (forkBuild > 0) " (build $forkBuild)" else ""
 
         // check app update manually
         update?.setOnPreferenceClickListener {

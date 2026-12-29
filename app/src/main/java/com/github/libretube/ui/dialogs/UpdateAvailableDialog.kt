@@ -4,13 +4,13 @@ import android.app.Dialog
 import android.content.Intent
 import android.os.Bundle
 import androidx.core.net.toUri
+import androidx.core.os.BundleCompat
 import androidx.fragment.app.DialogFragment
 import com.github.libretube.R
 import com.github.libretube.constants.IntentData.appUpdateAsset
 import com.github.libretube.constants.IntentData.appUpdateChangelog
 import com.github.libretube.constants.IntentData.appUpdateInfo
 import com.github.libretube.constants.IntentData.appUpdateURL
-import com.github.libretube.extensions.parcelableExtra
 import com.github.libretube.obj.update.ReleaseAsset
 import com.github.libretube.obj.update.UpdateInfo
 import com.github.libretube.services.UpdateDownloadService
@@ -27,8 +27,8 @@ class UpdateAvailableDialog : DialogFragment() {
         arguments?.run {
             changelog = getString(appUpdateChangelog)
             releaseUrl = getString(appUpdateURL)
-            release = parcelableExtra(appUpdateInfo)
-            apkAsset = parcelableExtra(appUpdateAsset)
+            release = BundleCompat.getParcelable(this, appUpdateInfo, UpdateInfo::class.java)
+            apkAsset = BundleCompat.getParcelable(this, appUpdateAsset, ReleaseAsset::class.java)
         }
     }
 

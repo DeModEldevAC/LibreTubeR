@@ -230,7 +230,7 @@ class UpdateDownloadService : LifecycleService() {
             PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_download_filled)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(getString(R.string.fork_update_downloading))
             .setProgress(100, percent, percent < 0)
             .setOngoing(true)
@@ -255,7 +255,7 @@ class UpdateDownloadService : LifecycleService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_update)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle(getString(R.string.fork_update_ready_title))
             .setContentText(getString(R.string.fork_update_ready_body))
             .setContentIntent(contentIntent)
@@ -284,7 +284,7 @@ class UpdateDownloadService : LifecycleService() {
             PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_close)
+            .setSmallIcon(android.R.drawable.stat_sys_warning)
             .setContentTitle(getString(R.string.fork_update_download_failed))
             .setContentIntent(browserPendingIntent)
             .addAction(R.drawable.ic_download_filled, getString(R.string.retry), retryPendingIntent)

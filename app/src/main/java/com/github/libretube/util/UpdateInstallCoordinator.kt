@@ -72,9 +72,13 @@ class UpdateInstallCoordinator(private val activity: FragmentActivity) {
             releaseUrl = null
             permissionDialogShown = false
         } else {
-            // no working package installer: don't lose the pending path, let the user retry
+            // no working package installer: fall back to the release page once, never on every resume
+            val url = releaseUrl
+            pendingApkPath = null
+            releaseUrl = null
+            permissionDialogShown = false
             Toast.makeText(activity, R.string.fork_update_install_failed, Toast.LENGTH_LONG).show()
-            releaseUrl?.let { url ->
+            if (url != null) {
                 runCatching {
                     activity.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
                 }

@@ -5,6 +5,15 @@ notes shown by the app's **Check for update** dialog.
 
 ## [Unreleased]
 
+## [build-15]
+
+### Fixed
+- In-app update install handoff: setting the intent's MIME type after its data URI cleared the URI
+  (Android's `Intent.setType()` resets `mData`), so the installer never received the APK. Now both
+  are set together with `setDataAndType()`.
+- If no Android installer is available, the GitHub release page is opened only once instead of
+  repeating every time you return to the app.
+
 ## [build-14]
 
 ### In-app updates

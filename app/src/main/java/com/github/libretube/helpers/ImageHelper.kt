@@ -15,6 +15,7 @@ import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.load
+import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
@@ -51,6 +52,11 @@ object ImageHelper {
 
         imageLoader = ImageLoader.Builder(context)
             .crossfade(true)
+            .memoryCache {
+                MemoryCache.Builder()
+                    .maxSizeBytes(DeviceMemoryLimits.imageCacheMaxBytes(context))
+                    .build()
+            }
             .components {
                 add(
                     OkHttpNetworkFetcherFactory(httpClient.build())

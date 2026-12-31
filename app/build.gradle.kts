@@ -71,10 +71,18 @@ android {
             )
         }
 
-        getByName("debug") {
+        val debug = getByName("debug") {
             isDebuggable = true
             applicationIdSuffix = ".debug"
             resValue("string", "app_name", "LibreTube Debug")
+        }
+
+        // Separate installable debug app with LeakCanary, so leak reports can be collected on a
+        // real phone without changing the normal release or debug builds.
+        create("leakcheck") {
+            initWith(debug)
+            applicationIdSuffix = ".leakcheck"
+            resValue("string", "app_name", "LibreTube LeakCheck")
         }
     }
 
@@ -187,6 +195,9 @@ dependencies {
 
     /* Testing */
     testImplementation(libs.junit)
+
+    /* Leak detection only in the dedicated leak-check app */
+    add("leakcheckImplementation", "com.squareup.leakcanary:leakcanary-android:2.14")
 }
 
 //TODO: exclude from release protobuf

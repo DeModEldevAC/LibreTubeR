@@ -5,6 +5,20 @@ notes shown by the app's **Check for update** dialog.
 
 ## [Unreleased]
 
+## [build-17]
+
+### Memory and battery
+- **Device-aware video buffering** — Media3 now caps its heap buffer target at 48 MB on low-RAM
+  phones (20 s back buffer), 80 MB on mid-range phones (60 s back buffer), and 128 MB on
+  high-memory phones (120 s back buffer), instead of targeting up to ~210 MB with a 3-minute back
+  buffer. This cuts peak heap use and garbage collection; seeking far back re-downloads a little.
+- **Smaller image cache** — Coil's decoded-image memory cache is capped at 15% of the regular
+  memory class and at most 64 MB (10% / 32 MB on low-RAM), so `largeHeap` no longer inflates it.
+- Moved notification-channel creation and notification work scheduling off the main thread during
+  startup.
+- Automatic "Recommended" refreshes now wait for Wi-Fi / an unmetered connection. Pull-to-refresh
+  still works on mobile data.
+
 ## [build-16]
 
 ### Fixed

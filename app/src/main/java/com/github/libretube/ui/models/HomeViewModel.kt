@@ -16,6 +16,7 @@ import com.github.libretube.db.obj.PlaylistBookmark
 import com.github.libretube.enums.WatchHistoryStatus
 import com.github.libretube.extensions.runSafely
 import com.github.libretube.extensions.updateIfChanged
+import com.github.libretube.helpers.NetworkHelper
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.helpers.RecommendationsHelper
@@ -69,7 +70,7 @@ class HomeViewModel : ViewModel() {
         // they never delay the other sections and just appear once they're ready.
         loadRecommendedJob?.cancel()
         loadRecommendedJob = if (visibleItems.contains(RECOMMENDED)) {
-            viewModelScope.launch { loadRecommended(subscriptionsViewModel, forceRefresh) }
+            viewModelScope.launch { loadRecommended(context, subscriptionsViewModel, forceRefresh) }
         } else {
             null
         }
@@ -120,6 +121,7 @@ class HomeViewModel : ViewModel() {
     }
 
     private suspend fun loadRecommended(
+        context: Context,
         subscriptionsViewModel: SubscriptionsViewModel,
         forceRefresh: Boolean
     ) {
@@ -131,8 +133,11 @@ class HomeViewModel : ViewModel() {
         }
 
         // avoid the (several) network requests if the recommendations are still recent, unless the
-        // user explicitly asked for new ones
-        if (!forceRefresh && cached?.isFresh == true) return
+        // user explicitly asked for new ones. Automatic refreshes also wait for Wi-Fi / unmetered
+        // networks, since they fetch related videos for up to six seeds.
+        if (!forceRefresh && (cached?.isFresh == true || NetworkHelper.isNetworkMetered(context))) {
+            return
+        }
 
         runSafely(
             onSuccess = { videos -> recommended.updateIfChanged(videos) },

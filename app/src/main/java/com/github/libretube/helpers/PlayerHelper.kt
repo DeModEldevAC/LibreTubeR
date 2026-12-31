@@ -59,7 +59,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.Locale
-import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 
@@ -68,8 +67,6 @@ object PlayerHelper {
     const val CONTROL_TYPE = "control_type"
     const val SPONSOR_HIGHLIGHT_CATEGORY = "poi_highlight"
     const val ROLE_FLAG_AUTO_GEN_SUBTITLE = C.ROLE_FLAG_SUPPLEMENTARY
-    private const val MINIMUM_BUFFER_DURATION = 1000 * 10 // exo default is 50s
-
     /**
      * Playback speed while the fast forward action is active (triggered by a long press on the player)
      *
@@ -464,7 +461,7 @@ object PlayerHelper {
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setTrackSelector(trackSelector)
             .setHandleAudioBecomingNoisy(true)
-            .setLoadControl(getLoadControl())
+            .setLoadControl(getLoadControl(context))
             .setAudioAttributes(audioAttributes, true)
             .build()
             .apply {
@@ -473,19 +470,21 @@ object PlayerHelper {
     }
 
     /**
-     * Get the load controls for the player (buffering, etc)
+     * Get the load controls for the player (buffering, etc), sized for this device's memory class
+     * so Media3 doesn't hang on to ~200 MB of heap buffers while playing.
      */
     @OptIn(androidx.media3.common.util.UnstableApi::class)
-    fun getLoadControl(): LoadControl {
+    fun getLoadControl(context: Context): LoadControl {
+        val limits = DeviceMemoryLimits.playerBuffers(context, bufferingGoal)
         return DefaultLoadControl.Builder()
-            // cache the last three minutes
-            .setBackBuffer(1000 * 60 * 3, true)
+            .setBackBuffer(limits.backBufferMs, true)
             .setBufferDurationsMs(
-                MINIMUM_BUFFER_DURATION,
-                max(bufferingGoal, MINIMUM_BUFFER_DURATION),
+                limits.minBufferMs,
+                limits.maxBufferMs,
                 DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
                 DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
             )
+            .setTargetBufferBytes(limits.targetBufferBytes)
             .build()
     }
 

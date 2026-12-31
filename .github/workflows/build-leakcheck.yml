@@ -1,0 +1,38 @@
+name: Build LeakCheck APK
+
+# Builds a separate debuggable app (com.github.libretube.leakcheck) with LeakCanary 2.14,
+# so real leaks can be collected on a phone while the normal build stays untouched.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: 17
+          distribution: temurin
+          cache: gradle
+
+      - name: Build leak-check APK
+        run: |
+          ./gradlew assembleLeakcheck || { echo "Build failed, retrying once..."; ./gradlew assembleLeakcheck; }
+
+      - name: Inspect APK
+        run: |
+          APK="$(ls app/build/outputs/apk/leakcheck/*.apk | head -1)"
+          echo "APK=$APK"
+          "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$APK" | head -3
+          echo "SIZE=$(stat -c%s "$APK")"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: LibreTube-LeakCheck
+          path: app/build/outputs/apk/leakcheck/*.apk
+          retention-days: 30

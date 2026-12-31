@@ -10,16 +10,14 @@ import com.github.libretube.helpers.NotificationHelper
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.helpers.ShortcutHelper
 import com.github.libretube.util.ExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class LibreTubeApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-
-        /**
-         * Initialize the needed notification channels for DownloadService and BackgroundMode
-         */
-        initializeNotificationChannels()
 
         /**
          * Initialize the [PreferenceHelper]
@@ -28,17 +26,9 @@ class LibreTubeApp : Application() {
         PreferenceHelper.migrate()
 
         /**
-         * Set the api and the auth api url
+         * Set the image loader before the first screen can request an image
          */
         ImageHelper.initializeImageLoader(this)
-
-        /**
-         * Initialize the notification listener in the background
-         */
-        NotificationHelper.enqueueWork(
-            context = this,
-            existingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.KEEP
-        )
 
         /**
          * Handler for uncaught exceptions
@@ -47,12 +37,18 @@ class LibreTubeApp : Application() {
         val exceptionHandler = ExceptionHandler(defaultExceptionHandler)
         Thread.setDefaultUncaughtExceptionHandler(exceptionHandler)
 
-        /**
-         * Dynamically create App Shortcuts
-         */
-        ShortcutHelper.createShortcuts(this)
-
         NewPipeExtractorInstance.init()
+
+        // Non-urgent startup work: notification channel IPC and WorkManager setup can run off the
+        // main thread without delaying the first frame. Shortcut creation is already on IO.
+        CoroutineScope(Dispatchers.IO).launch {
+            initializeNotificationChannels()
+            NotificationHelper.enqueueWork(
+                context = this@LibreTubeApp,
+                existingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.KEEP
+            )
+        }
+        ShortcutHelper.createShortcuts(this)
     }
 
     /**

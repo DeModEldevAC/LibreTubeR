@@ -28,7 +28,8 @@ jobs:
         run: |
           APK="$(ls app/build/outputs/apk/leakcheck/*.apk | head -1)"
           echo "APK=$APK"
-          "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$APK" | head -3
+          AAPT2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
+          "$AAPT2" dump badging "$APK" | grep -E "package:|application-label:" | head -3
           echo "SIZE=$(stat -c%s "$APK")"
 
       - uses: actions/upload-artifact@v6

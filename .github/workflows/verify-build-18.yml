@@ -18,6 +18,6 @@ jobs:
           distribution: temurin
           cache: gradle
 
-      - name: Tests and builds
+      - name: Tests and builds (build-18)
         run: |
           ./gradlew testDebugUnitTest assembleDebug assembleLeakcheck || { echo "Retrying once..."; ./gradlew testDebugUnitTest assembleDebug assembleLeakcheck; }

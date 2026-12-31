@@ -202,6 +202,7 @@ class CustomExoPlayerView(
         this.commonPlayerViewModel = commonPlayerViewModel
         this.viewLifecycleOwner = viewLifecycleOwner
         this.playerCallback = playerCallback
+        playerGestureController.observeFullscreen(viewLifecycleOwner)
         super.player = player
 
         initializeGestureProgress()
@@ -1285,11 +1286,13 @@ class CustomExoPlayerView(
     // closed player in memory) forever, and they are pointless while the app is in the background.
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        viewLifecycleOwner?.let { playerGestureController.observeFullscreen(it) }
         startPositionUpdates()
     }
 
     override fun onDetachedFromWindow() {
         stopPositionUpdates()
+        playerGestureController.dispose()
         super.onDetachedFromWindow()
     }
 

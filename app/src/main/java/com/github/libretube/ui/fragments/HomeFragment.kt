@@ -48,6 +48,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private val watchingAdapter = VideoCardsAdapter(columnWidthDp = 250f)
     private val bookmarkAdapter = CarouselPlaylistAdapter(PlaylistType.PUBLIC)
     private val playlistAdapter = CarouselPlaylistAdapter(PlaylistType.PRIVATE)
+    private var playlistsAdapterObserver: RecyclerView.AdapterDataObserver? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentHomeBinding.bind(view)
@@ -67,8 +68,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         binding.featuredRV.adapter = feedAdapter
         binding.bookmarksRV.adapter = bookmarkAdapter
         binding.playlistsRV.adapter = playlistAdapter
-        binding.playlistsRV.adapter?.registerAdapterDataObserver(object :
-            RecyclerView.AdapterDataObserver() {
+        playlistsAdapterObserver = object : RecyclerView.AdapterDataObserver() {
             override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) {
                 super.onItemRangeRemoved(positionStart, itemCount)
                 if (itemCount == 0) {
@@ -76,7 +76,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                     binding.playlistsTV.isGone = true
                 }
             }
-        })
+        }.also { playlistAdapter.registerAdapterDataObserver(it) }
         binding.watchingRV.adapter = watchingAdapter
 
         with(homeViewModel) {
@@ -176,6 +176,17 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     override fun onDestroyView() {
+        // The adapters outlive the view (they are fragment fields), so unregister their view-bound
+        // observers before dropping the binding. Otherwise an adapter keeps its old RecyclerView
+        // (and the entire detached view hierarchy) alive through AdapterDataObservable.
+        playlistsAdapterObserver?.let { playlistAdapter.unregisterAdapterDataObserver(it) }
+        playlistsAdapterObserver = null
+        binding.recommendedRV.adapter = null
+        binding.trendingRV.adapter = null
+        binding.featuredRV.adapter = null
+        binding.bookmarksRV.adapter = null
+        binding.playlistsRV.adapter = null
+        binding.watchingRV.adapter = null
         super.onDestroyView()
         _binding = null
     }

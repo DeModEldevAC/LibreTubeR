@@ -83,9 +83,9 @@ class SearchSuggestionsFragment : Fragment(R.layout.fragment_search_suggestions)
         binding.suggestionsRecycler.isGone = show
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-
+    override fun onDestroyView() {
+        binding.suggestionsRecycler.adapter = null
+        super.onDestroyView()
         _binding = null
     }
 }

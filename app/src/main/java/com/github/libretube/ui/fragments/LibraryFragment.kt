@@ -49,6 +49,7 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
 
     private val playlistsAdapter = PlaylistsAdapter(PlaylistType.PRIVATE)
     private val playlistBookmarkAdapter = PlaylistBookmarkAdapter()
+    private var playlistsAdapterObserver: RecyclerView.AdapterDataObserver? = null
 
     override fun setLayoutManagers(gridItems: Int) {
         _binding?.bookmarksRecView?.layoutManager = GridLayoutManager(context, gridItems.ceilHalf())
@@ -61,14 +62,13 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
 
         binding.bookmarksRecView.adapter = playlistBookmarkAdapter
         // listen for playlists to become deleted
-        playlistsAdapter.registerAdapterDataObserver(object :
-            RecyclerView.AdapterDataObserver() {
+        playlistsAdapterObserver = object : RecyclerView.AdapterDataObserver() {
             override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) {
                 _binding?.nothingHere?.isVisible = playlistsAdapter.itemCount == 0
                 _binding?.sortTV?.isVisible = playlistsAdapter.itemCount > 0
                 super.onItemRangeRemoved(positionStart, itemCount)
             }
-        })
+        }.also { playlistsAdapter.registerAdapterDataObserver(it) }
         binding.playlistRecView.adapter = playlistsAdapter
 
         // listen for the mini player state changing
@@ -147,6 +147,10 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
     }
 
     override fun onDestroyView() {
+        playlistsAdapterObserver?.let { playlistsAdapter.unregisterAdapterDataObserver(it) }
+        playlistsAdapterObserver = null
+        binding.bookmarksRecView.adapter = null
+        binding.playlistRecView.adapter = null
         super.onDestroyView()
         _binding = null
     }

@@ -5,6 +5,16 @@ notes shown by the app's **Check for update** dialog.
 
 ## [Unreleased]
 
+## [build-18]
+
+### Fixed
+- Activity/fragment memory leaks found with LeakCanary: the player's gesture controller now observes
+  fullscreen state with the player view's lifecycle instead of the activity's, so closing the player
+  no longer retains the detached player fragment and its view hierarchy.
+- Home, Library and Search Suggestions now unregister adapter observers and detach adapters when
+  their views are destroyed, preventing detached RecyclerView view trees from being retained by
+  fragment-scoped adapters. `_binding` in Search Suggestions is cleared in `onDestroyView()`.
+
 ## [build-17]
 
 ### Memory and battery

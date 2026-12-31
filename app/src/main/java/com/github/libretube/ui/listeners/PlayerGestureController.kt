@@ -10,6 +10,8 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.ViewConfiguration
 import androidx.activity.viewModels
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.Observer
 import com.github.libretube.ui.base.BaseActivity
 import com.github.libretube.ui.interfaces.PlayerGestureOptions
 import com.github.libretube.ui.models.CommonPlayerViewModel
@@ -35,14 +37,31 @@ class PlayerGestureController(activity: BaseActivity, private val listener: Play
 
     var areControlsLocked = false
 
+    private var fullscreenObserver: Observer<Boolean>? = null
+
     init {
         gestureDetector = GestureDetector(activity, GestureListener(), handler)
         scaleGestureDetector = ScaleGestureDetector(activity, ScaleGestureListener(), handler)
+    }
 
-        commonPlayerViewModel.isFullscreen.observe(activity) {
-            isFullscreen = it
-            listener.onFullscreenChange(it)
+    /**
+     * Observe fullscreen state with the player view's lifecycle rather than the activity's: the
+     * observer holds [listener] (the player view), so observing the activity would keep a destroyed
+     * player fragment and its whole view hierarchy alive until the activity is destroyed.
+     */
+    fun observeFullscreen(owner: LifecycleOwner) {
+        dispose()
+        val observer = Observer<Boolean> { fullscreen ->
+            isFullscreen = fullscreen
+            listener.onFullscreenChange(fullscreen)
         }
+        fullscreenObserver = observer
+        commonPlayerViewModel.isFullscreen.observe(owner, observer)
+    }
+
+    fun dispose() {
+        fullscreenObserver?.let { commonPlayerViewModel.isFullscreen.removeObserver(it) }
+        fullscreenObserver = null
     }
 
     fun onTouchEvent(event: MotionEvent): Boolean {

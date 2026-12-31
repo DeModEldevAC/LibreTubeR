@@ -5,6 +5,20 @@ notes shown by the app's **Check for update** dialog.
 
 ## [Unreleased]
 
+## [build-16]
+
+### Fixed
+- Installer visibility on Android 11+: the package-visibility `<queries>` declaration now includes
+  the `content` scheme and APK MIME type, so Android's package installer is reliably found for the
+  in-app update handoff. `launchInstall` no longer depends on `resolveActivity()` returning non-null.
+- Re-check that an update APK is inside the app's update cache and still has the installed app's
+  signing certificate immediately before launching the Android install prompt, since the file path
+  reaches `MainActivity` through an intent.
+- Handled Android 15's `onTimeout(startId, fgsType)` foreground-service timeout callback for the
+  `dataSync` update download service.
+- Deduplicated the queue-button and chapter-name 100 ms player callbacks using stable runnables and
+  tokens, so returning to the player can no longer stack 2–3 parallel polling loops.
+
 ## [build-15]
 
 ### Fixed

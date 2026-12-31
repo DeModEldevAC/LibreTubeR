@@ -100,13 +100,28 @@ class UpdateDownloadService : LifecycleService() {
         super.onDestroy()
     }
 
-    /** Android 15+ limits dataSync foreground services; stop cleanly if the system calls this. */
+    /**
+     * Android 15+ limits dataSync foreground services; stop cleanly when the system calls this.
+     * The two-argument callback is the one used for dataSync services on API 35+; the one-argument
+     * overload is kept for completeness (short-service timeouts on API 34).
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            super.onTimeout(startId, fgsType)
+        }
+        handleTimeout(startId)
+    }
+
     override fun onTimeout(startId: Int) {
         super.onTimeout(startId)
+        handleTimeout(startId)
+    }
+
+    private fun handleTimeout(startId: Int) {
         downloadJob?.cancel()
         deletePartFiles()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        stopSelf(startId)
     }
 
     @OptIn(InternalCoroutinesApi::class)
@@ -116,7 +131,7 @@ class UpdateDownloadService : LifecycleService() {
         repo: String,
         startId: Int
     ) {
-        val dir = File(cacheDir, APK_DIR).apply { mkdirs() }
+        val dir = File(cacheDir, ForkUpdateInstaller.UPDATE_APK_DIR).apply { mkdirs() }
         // clear stale files from an earlier update, including a completed APK left in cache
         runCatching { dir.listFiles()?.forEach { it.delete() } }
         val partFile = File(dir, PART_FILE)
@@ -227,7 +242,8 @@ class UpdateDownloadService : LifecycleService() {
 
     private fun deletePartFiles() {
         runCatching {
-            File(cacheDir, APK_DIR).listFiles()?.filter { it.name.endsWith(".part") }
+            File(cacheDir, ForkUpdateInstaller.UPDATE_APK_DIR)
+                .listFiles()?.filter { it.name.endsWith(".part") }
                 ?.forEach { it.delete() }
         }
     }
@@ -330,7 +346,6 @@ class UpdateDownloadService : LifecycleService() {
 
         private const val NOTIFICATION_ID = 4207
         private const val CHANNEL_ID = "fork_app_update"
-        private const val APK_DIR = "app_update"
         private const val PART_FILE = "update.apk.part"
         private const val APK_FILE = "LibreTube-Recommended.apk"
 

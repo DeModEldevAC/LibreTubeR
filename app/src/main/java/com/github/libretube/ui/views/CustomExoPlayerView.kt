@@ -416,9 +416,9 @@ class CustomExoPlayerView(
         binding.skipPrev.isInvisible = !PlayingQueue.hasPrev() || isPlayerLocked
         binding.skipNext.isInvisible = !PlayingQueue.hasNext() || isPlayerLocked
 
-        runnableHandler.removeCallbacks(this::syncQueueButtons)
+        runnableHandler.removeCallbacksAndMessages(SYNC_QUEUE_TOKEN)
         if (isAttachedToWindow && windowVisibility == View.VISIBLE) {
-            runnableHandler.postDelayed(this::syncQueueButtons, 100)
+            runnableHandler.postDelayed(100L, SYNC_QUEUE_TOKEN) { syncQueueButtons() }
         }
     }
 
@@ -472,9 +472,9 @@ class CustomExoPlayerView(
 
         // call the function again in 100ms, with only one pending callback at a time
         if (enqueueNew) {
-            runnableHandler.removeCallbacks(this::setCurrentChapterName)
+            runnableHandler.removeCallbacksAndMessages(CHAPTER_NAME_TOKEN)
             if (isAttachedToWindow && windowVisibility == View.VISIBLE) {
-                runnableHandler.postDelayed(this::setCurrentChapterName, 100)
+                runnableHandler.postDelayed(100L, CHAPTER_NAME_TOKEN) { setCurrentChapterName() }
             }
         }
 
@@ -1266,8 +1266,8 @@ class CustomExoPlayerView(
         updateCurrentPosition()
         // Keep the queue/chapter loops alive only while the view is on screen. Otherwise their
         // self-rescheduling callbacks outlive the player and leak the whole activity.
-        runnableHandler.removeCallbacks(this::syncQueueButtons)
-        runnableHandler.postDelayed(this::syncQueueButtons, 100)
+        runnableHandler.removeCallbacksAndMessages(SYNC_QUEUE_TOKEN)
+        runnableHandler.postDelayed(100L, SYNC_QUEUE_TOKEN) { syncQueueButtons() }
         if (chaptersViewModel?.chapters?.isNotEmpty() == true) setCurrentChapterName()
     }
 
@@ -1277,8 +1277,8 @@ class CustomExoPlayerView(
     }
 
     private fun stopPeriodicUpdates() {
-        runnableHandler.removeCallbacks(this::syncQueueButtons)
-        runnableHandler.removeCallbacks(this::setCurrentChapterName)
+        runnableHandler.removeCallbacksAndMessages(SYNC_QUEUE_TOKEN)
+        runnableHandler.removeCallbacksAndMessages(CHAPTER_NAME_TOKEN)
     }
 
     // The periodic updates must not outlive the screen: they would keep running (and keep the whole
@@ -1542,6 +1542,8 @@ class CustomExoPlayerView(
         private const val HIDE_FORWARD_BUTTON_TOKEN = "hideForwardButton"
         private const val HIDE_REWIND_BUTTON_TOKEN = "hideRewindButton"
         private const val UPDATE_POSITION_TOKEN = "updatePosition"
+        private const val SYNC_QUEUE_TOKEN = "syncQueueButtons"
+        private const val CHAPTER_NAME_TOKEN = "setCurrentChapterName"
 
         private const val SUBTITLE_BOTTOM_PADDING_FRACTION = 0.158f
         private const val ANIMATION_DURATION = 100L

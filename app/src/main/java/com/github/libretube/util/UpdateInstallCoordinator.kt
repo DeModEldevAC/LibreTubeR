@@ -51,6 +51,18 @@ class UpdateInstallCoordinator(private val activity: FragmentActivity) {
             return
         }
 
+        // Re-check the origin and signature right before handing the file to the installer: the
+        // path arrives through an intent, and cache contents may have changed since the download.
+        if (!ForkUpdateInstaller.isUpdateApk(activity, apkFile) ||
+            !ForkUpdateInstaller.hasMatchingSignature(activity, apkFile)
+        ) {
+            pendingApkPath = null
+            releaseUrl = null
+            permissionDialogShown = false
+            Toast.makeText(activity, R.string.fork_update_verify_failed, Toast.LENGTH_LONG).show()
+            return
+        }
+
         if (!ForkUpdateInstaller.canRequestInstalls(activity)) {
             if (!permissionDialogShown) {
                 permissionDialogShown = true
